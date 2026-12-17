@@ -1,75 +1,65 @@
-# Women Safety Device - ESP32 IoT Alert System
+# ESP32 emergency alert device
 
-![MIT License](https://img.shields.io/badge/license-MIT-green)
+A physical push button lets a user initiate two requests without navigating a phone screen. The ESP32 connects to Wi-Fi, flashes an indicator, requests a voice call to a guardian and then requests an SMS to a separately configured number.
 
-![Platform](https://img.shields.io/badge/platform-ESP32-blue)
-![Language](https://img.shields.io/badge/micropython-✓-brightgreen)
+**Prototype for controlled demonstrations.** Network coverage, account permissions and provider delivery all affect the outcome. Keep an independent way to contact emergency services.
 
-##  Project Photos
+| Breadboard assembly | Prototype enclosure |
+| --- | --- |
+| <img src="images/hardware_setup.jpg" alt="ESP32 development board and push button on a breadboard" width="320"> | <img src="images/prototype_design.jpg" alt="Enclosure with a printed SOS control panel" width="260"> |
 
-###  Hardware Setup
-This shows the ESP32, LiPo battery, button connection, and basic breadboard layout.
+The enclosure shows the design concept. The firmware does not read GPS coordinates, forward location or dispatch emergency services.
 
-![Hardware Setup](images/hardware_setup.jpg)
+## Signal path
 
----
+```mermaid
+flowchart TD
+  A[Button pulls GPIO26 low] --> B[ESP32 running MicroPython]
+  B --> C[GPIO2 indicator]
+  B --> D[Wi-Fi and HTTPS]
+  D --> E[Twilio Voice request]
+  E --> F[Twilio SMS request]
+```
 
-###  Final Wearable Prototype
-A preview of the actual wearable with SOS, Call, and Location design. The button is placed inside for real-time triggering.
+[main.py](main.py) contains the pin setup, network connection, Twilio request functions and polling loop. [images](images) contains the hardware and demonstration material.
 
-![Wearable Prototype](images/prototype_design.jpg)
+## Hardware and wiring
 
-##  Live SMS Alert Demo
+Use an ESP32 development board, a momentary normally open push button, breadboard, jumper wires and a USB data cable. Use USB power for the bench test. The photograph is a record of the build, not a battery wiring guide.
 
-The following image shows a real-time SMS received with the victim's live location coordinates and Google Maps link — triggered automatically after the emergency button is pressed.
+| Connection | Firmware behavior |
+| --- | --- |
+| Button between GPIO26 and GND | Internal pull-up keeps the input high until pressed |
+| GPIO2 | Output pulses for about 0.3 seconds. Check whether your board has an LED on this pin. |
+| Wi-Fi | Station mode attempts to connect at startup for about 15 seconds |
 
-![SMS Alert Demo](images/sms_alert_demo.jpg)
+## Install and configure
 
+1. Install ESP32 MicroPython firmware appropriate for the board. In Thonny, select the MicroPython ESP32 interpreter and the board's serial port.
+2. Check that `import network, machine, time, ubinascii, urequests` succeeds at the device prompt. If `urequests` is absent, install a compatible MicroPython requests package exposing that module.
+3. Configure a Twilio account with a sender that supports both voice and SMS. Check destination permissions and verify trial recipients where required.
+4. Make a **private working copy outside the Git checkout**. Replace the placeholders in that copy only. This firmware reads constants directly and has no environment-file loader.
 
-#  Women Safety Device using ESP32 + Twilio
+| Constant | Purpose |
+| --- | --- |
+| `WIFI_SSID`, `WIFI_PASSWORD` | Test network name and password |
+| `twilio_sid` | Account SID for the API path |
+| `twilio_api_key`, `twilio_api_secret` | API key SID and secret used for HTTP Basic authentication |
+| `twilio_number` | Twilio sender |
+| `guardian_number` | Consenting voice recipient |
+| `victim_number` | Consenting SMS recipient, using the existing variable name |
 
-A compact, low-cost, IoT-based emergency alert system built using an **ESP32 DevKit V1**, programmed with **MicroPython**, that automatically sends an **emergency call and SMS** using **Twilio Cloud API** when a button is pressed.
+Use international phone numbers with country codes. Never publish the configured file, serial output containing personal information or screenshots containing recipient details.
 
----
+## Controlled bench test
 
-## 🔧 Features
+1. Save the private copy to the board as `main.py` and restart it. Check the serial console for a successful Wi-Fi connection.
+2. Use only consenting test recipients. A press can incur call and SMS charges. Press once and release promptly.
+3. Observe the LED and the two HTTP status codes. Check the Twilio logs and confirm receipt with both recipients. Console messages alone cannot establish delivery.
+4. Allow the five-second delay to expire. Holding the button down can trigger another sequence.
 
--  Automatic **call to guardian** using Twilio Voice API
--  Sends **SMS to victim** instantly
--  Connects to Wi-Fi automatically on power-up
--  Works fully standalone (no laptop, no backend server)
--  Button-activated trigger, ready for wearable design
--  Secure and open-source code (MIT License)
+## Limitations and next steps
 
----
+The code constructs form bodies manually. Check URL encoding of phone-number plus signs and TwiML if a request fails. The loop also continues after a failed Wi-Fi connection. Reconnection, release detection, explicit delivery checks and secure provisioning are priorities before field testing.
 
-##  Circuit Diagram
-
-> Connect a push button between **GPIO26** and **GND**.  
-> The onboard blue LED on **GPIO2** is used as an indicator.
-
-![Circuit Diagram](images/circuit.jpg)
-
-
----
-
-##  How It Works
-
-1. ESP32 powers on and connects to Wi-Fi.
-2. On button press:
-   - A **call** is placed to the guardian with a voice message.
-   - An **SMS** is sent to the victim.
-3. Victim's smartphone (via Tasker) can auto-send live GPS location to police via SMS when a call is received.
-
----
-
-##  Technologies Used
-
-- MicroPython on ESP32
-- Twilio REST API (SMS & Voice)
-- HTTP Requests via `urequests`
-- Wi-Fi connection using `network`
-- Tasker (optional smartphone automation)
-
----
-
+The build demonstrates the path from a hardware input to two cloud requests. Reliable emergency use would require separate reliability and safety validation.
